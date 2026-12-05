@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { climateFlags, compare, dayOffset, outlook } from "../src/lib/farm-alerts.ts";
+const today = "2026-12-05";
+const prior = [1,2,3].map(day => ({ farm: "a", date: dayOffset(today,-day), value: 100 }));
+const bad = { farm: "a", date: today, temperature: 37, humidity: 90, source: "Indoor sensor" };
+assert.equal(compare(prior,"a",today), null);
+assert.equal(compare([...prior,{farm:"b",date:today,value:0}],"a",today), null);
+assert.equal(compare([...prior,{farm:"a",date:today,value:0}],"a",today)?.actual, 0);
+assert.equal(compare([...prior,{farm:"a",date:today,value:85}],"a",today)?.low, false);
+const low = compare([...prior, {farm:"a",date:today,value:70}], "a", today);
+assert.equal(low?.low, true);
+assert.equal(outlook(low,[]),null);
+assert.equal(outlook(null,[bad]),null);
+assert.deepEqual(climateFlags(bad),["37°C","90% humidity"]);
+assert.equal(outlook(low,[bad])?.signals.length,2);
+console.log("Alert logic tests passed.");
