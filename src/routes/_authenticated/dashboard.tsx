@@ -190,7 +190,7 @@ function Dashboard() {
         <section className="rounded-2xl border bg-card p-5 shadow-card">
           <h2 className="font-display font-semibold">Predictive Analytics</h2>
           <p className="mt-2 text-sm text-muted-foreground">Review the production outlook from feed and climate records.</p>
-          <Link className="overview-link" to="/alerts">Production outlook <ArrowUpRight size={14} /></Link>
+          <Link className="overview-link" to="/predictions">Production outlook <ArrowUpRight size={14} /></Link>
         </section>
         <section className="rounded-2xl border bg-card p-5 shadow-card">
           <h2 className="flex items-center gap-2 font-display font-semibold"><Bell size={16} />Live Alerts</h2>

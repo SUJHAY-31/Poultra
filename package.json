@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "start": "node --env-file-if-exists=.env serve.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/alert-check.mts && node tests/smart-entry-unit.mts && node tests/voice-entry-unit.mts"
+    "test": "node tests/alert-check.mts && node tests/smart-entry-unit.mts && node tests/voice-entry-unit.mts && node tests/predictions-unit.mts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

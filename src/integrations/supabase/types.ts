@@ -70,6 +70,21 @@ export type Database = {
           },
         ]
       }
+      smart_entry_submissions: {
+        Row: {
+          id: string
+          owner_id: string
+          farm_id: string
+          batch_id: string
+          operational_date: string
+          request_key: string
+          measurements: Json
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       climate_logs: {
         Row: {
           id: string

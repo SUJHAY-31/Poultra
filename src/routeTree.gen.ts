@@ -22,6 +22,7 @@ import { Route as AuthenticatedFarmsRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedFeedRouteImport } from './routes/_authenticated/feed'
 import { Route as AuthenticatedFinanceRouteImport } from './routes/_authenticated/finance'
 import { Route as AuthenticatedHealthRouteImport } from './routes/_authenticated/health'
+import { Route as AuthenticatedPredictionsRouteImport } from './routes/_authenticated/predictions'
 import { Route as AuthenticatedRegisterRouteImport } from './routes/_authenticated/register'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSmartEntryRouteImport } from './routes/_authenticated/smart-entry'
@@ -91,6 +92,12 @@ const AuthenticatedHealthRoute = AuthenticatedHealthRouteImport.update({
   path: '/health',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPredictionsRoute =
+  AuthenticatedPredictionsRouteImport.update({
+    id: '/predictions',
+    path: '/predictions',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRegisterRoute = AuthenticatedRegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -125,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/feed': typeof AuthenticatedFeedRoute
   '/finance': typeof AuthenticatedFinanceRoute
   '/health': typeof AuthenticatedHealthRoute
+  '/predictions': typeof AuthenticatedPredictionsRoute
   '/register': typeof AuthenticatedRegisterRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/smart-entry': typeof AuthenticatedSmartEntryRoute
@@ -143,6 +151,7 @@ export interface FileRoutesByTo {
   '/feed': typeof AuthenticatedFeedRoute
   '/finance': typeof AuthenticatedFinanceRoute
   '/health': typeof AuthenticatedHealthRoute
+  '/predictions': typeof AuthenticatedPredictionsRoute
   '/register': typeof AuthenticatedRegisterRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/smart-entry': typeof AuthenticatedSmartEntryRoute
@@ -163,6 +172,7 @@ export interface FileRoutesById {
   '/_authenticated/feed': typeof AuthenticatedFeedRoute
   '/_authenticated/finance': typeof AuthenticatedFinanceRoute
   '/_authenticated/health': typeof AuthenticatedHealthRoute
+  '/_authenticated/predictions': typeof AuthenticatedPredictionsRoute
   '/_authenticated/register': typeof AuthenticatedRegisterRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/smart-entry': typeof AuthenticatedSmartEntryRoute
@@ -183,6 +193,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/finance'
     | '/health'
+    | '/predictions'
     | '/register'
     | '/settings'
     | '/smart-entry'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/finance'
     | '/health'
+    | '/predictions'
     | '/register'
     | '/settings'
     | '/smart-entry'
@@ -220,6 +232,7 @@ export interface FileRouteTypes {
     | '/_authenticated/feed'
     | '/_authenticated/finance'
     | '/_authenticated/health'
+    | '/_authenticated/predictions'
     | '/_authenticated/register'
     | '/_authenticated/settings'
     | '/_authenticated/smart-entry'
@@ -327,6 +340,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHealthRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/predictions': {
+      id: '/_authenticated/predictions'
+      path: '/predictions'
+      fullPath: '/predictions'
+      preLoaderRoute: typeof AuthenticatedPredictionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/register': {
       id: '/_authenticated/register'
       path: '/register'
@@ -368,6 +388,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedFeedRoute: typeof AuthenticatedFeedRoute
   AuthenticatedFinanceRoute: typeof AuthenticatedFinanceRoute
   AuthenticatedHealthRoute: typeof AuthenticatedHealthRoute
+  AuthenticatedPredictionsRoute: typeof AuthenticatedPredictionsRoute
   AuthenticatedRegisterRoute: typeof AuthenticatedRegisterRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSmartEntryRoute: typeof AuthenticatedSmartEntryRoute
@@ -383,6 +404,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFeedRoute: AuthenticatedFeedRoute,
   AuthenticatedFinanceRoute: AuthenticatedFinanceRoute,
   AuthenticatedHealthRoute: AuthenticatedHealthRoute,
+  AuthenticatedPredictionsRoute: AuthenticatedPredictionsRoute,
   AuthenticatedRegisterRoute: AuthenticatedRegisterRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSmartEntryRoute: AuthenticatedSmartEntryRoute,

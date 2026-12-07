@@ -2,7 +2,7 @@ import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth-context";
 import {
   Bird, ArrowUpRight, ClipboardPlus, Search, PanelLeftClose, PanelLeftOpen, LayoutDashboard, Warehouse, Boxes, Egg, Wheat,
-  Stethoscope, Wallet, Settings, LogOut, Menu, Thermometer, Bell, Table
+  Stethoscope, Wallet, Settings, LogOut, Menu, Thermometer, Bell, Table, ChartNoAxesCombined
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -23,6 +23,7 @@ const nav = [
   { to: "/feed",       label: "Feed",            icon: Wheat },
   { to: "/health",     label: "Health",          icon: Stethoscope },
   { to: "/alerts",     label: "Alerts",          icon: Bell },
+  { to: "/predictions", label: "Predictions",     icon: ChartNoAxesCombined },
   { to: "/finance",    label: "Finance",         icon: Wallet },
   { to: "/settings",   label: "Settings",        icon: Settings },
 ] as const;

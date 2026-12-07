@@ -26,3 +26,9 @@ The live database lacked climate_logs and blocked creation of a user's first pro
 The live API suite is opt-in. Supply the public Supabase settings and QA_SITE_URL, QA_EMAIL, QA_PASSWORD, and QA_VOICE_CLIP. Use a dedicated example.com login and a synthetic WAV. Run node tests/release-live.mjs. Each run creates new fictional records under the supplied account.
 
 Hosted voice still returns transcription_unavailable. The configured Gemini key was previously denied and the Windows Whisper runtime is local. Customer release checks still include password reset email delivery to a real tester inbox, Google OAuth completion, physical-phone installation and GPS, hosted multilingual voice, and comprehensive accessibility and workflow coverage.
+
+## Predictions
+
+Predictions is an authenticated, farm-scoped view linked from the dashboard and navigation. It reads flock, egg production, weather, indoor climate, Smart Entry measurements and health records. Daily intake saved in Feed on this device fills gaps when Smart Entry has no intake for that date. Egg production and feed needs are estimates from recorded days. Disease and mortality use descriptive screening signals. The source demo trained on synthetic data, so its model confidence and outbreak probabilities are excluded from this release.
+
+Unit tests cover missing data, zero intake, same-day aggregation, the seven-day horizon, planned vaccination records, and a matched low-feed climate scenario.
