@@ -51,6 +51,12 @@ export function LocationPicker({ value, onChange }: { value: string; onChange: (
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const inputRef = useRef<HTMLInputElement>(null);
+  const selection = useRef(0);
+  const [locating, setLocating] = useState(false);
+  const [gpsError, setGpsError] = useState("");
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
+  const [approximate, setApproximate] = useState(false);
+  useEffect(() => () => { selection.current++; }, []);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -67,29 +73,30 @@ export function LocationPicker({ value, onChange }: { value: string; onChange: (
   useEffect(() => {
     if (inputRef.current) {
       if (!value) {
-        inputRef.current.setCustomValidity("Please select a location from the map or search results.");
+        inputRef.current.setCustomValidity("Use your current location or select a location on the map or in search results.");
       } else {
         inputRef.current.setCustomValidity("");
       }
     }
   }, [value]);
 
-  // Parse initial value once
+  // Restore the selected pin when the farm form loads a saved value.
   useEffect(() => {
     if (value) {
       try {
         const parsed: LocationData = JSON.parse(value);
-        if (parsed.latitude && parsed.longitude) {
+        if (Number.isFinite(parsed.latitude) && Number.isFinite(parsed.longitude)) {
           setPosition([parsed.latitude, parsed.longitude]);
-          setDisplayAddress(parsed.formatted_address || "");
-          setSearchQuery(parsed.formatted_address || "");
+          const label = parsed.formatted_address || `Lat: ${parsed.latitude.toFixed(6)}, Lng: ${parsed.longitude.toFixed(6)}`;
+          setDisplayAddress(label);
+          setSearchQuery(label);
         }
       } catch (e) {
         setDisplayAddress(value);
         setSearchQuery(value);
       }
     }
-  }, []); 
+  }, [value]);
 
   const updateLocation = (data: LocationData) => {
     setDisplayAddress(data.formatted_address);
@@ -97,13 +104,14 @@ export function LocationPicker({ value, onChange }: { value: string; onChange: (
     onChange(JSON.stringify(data));
   };
 
-  const reverseGeocode = async (lat: number, lng: number) => {
+  const reverseGeocode = async (lat: number, lng: number, request = ++selection.current) => {
     try {
       const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`, {
         headers: { 'Accept-Language': 'en' }
       });
       const data = await res.json();
       
+      if (request !== selection.current) return;
       if (data && !data.error) {
         const address = data.address || {};
         updateLocation({
@@ -124,6 +132,7 @@ export function LocationPicker({ value, onChange }: { value: string; onChange: (
         });
       }
     } catch (e) {
+      if (request !== selection.current) return;
       console.error("Reverse geocoding failed", e);
       updateLocation({
         formatted_address: `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`,
@@ -134,28 +143,70 @@ export function LocationPicker({ value, onChange }: { value: string; onChange: (
   };
 
   const handleMapClickOrDrag = (lat: number, lng: number) => {
+    setLocating(false);
+    setGpsError("");
+    setGpsAccuracy(null);
     setPosition([lat, lng]);
+    updateLocation({ formatted_address: `Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)}`, latitude: lat, longitude: lng });
+    setShowDropdown(false);
     reverseGeocode(lat, lng);
   };
 
   const handleCurrentLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          setPosition([lat, lng]);
-          reverseGeocode(lat, lng);
-        },
-        () => alert("Geolocation failed. Please check your browser permissions.")
-      );
-    } else {
-      alert("Geolocation is not supported by your browser.");
+    setGpsError("");
+    if (!window.isSecureContext) {
+      setGpsError("Device location requires an HTTPS connection. You can still choose a pin on the map.");
+      return;
     }
+    if (!navigator.geolocation) {
+      setGpsError("This browser does not support device location. Choose a pin on the map.");
+      return;
+    }
+    const request = ++selection.current;
+    setLocating(true);
+    setApproximate(false);
+    setGpsAccuracy(null);
+    setShowDropdown(false);
+    setIsSearching(false);
+    const locate = (useFallback: boolean) => {
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          if (request !== selection.current) return;
+          const { latitude, longitude, accuracy } = coords;
+          setLocating(false);
+          setGpsAccuracy(Number.isFinite(accuracy) ? Math.ceil(accuracy) : null);
+          setPosition([latitude, longitude]);
+          updateLocation({
+            formatted_address: `${useFallback ? "Approximate location" : "GPS"}: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+            latitude,
+            longitude,
+          });
+        },
+        (error) => {
+          if (request !== selection.current) return;
+          if (!useFallback && (error.code === 3 || error.code === 2)) {
+            setApproximate(true);
+            locate(true);
+            return;
+          }
+          setLocating(false);
+          const retained = position ? " Your existing pin is still selected." : " You can choose a pin on the map.";
+          setGpsError((error.code === 1
+            ? "Location permission was denied. Allow location in your browser settings."
+            : "Your device could not provide a location. Check that location services are enabled.") + retained);
+        },
+        useFallback
+          ? { enableHighAccuracy: false, maximumAge: 60000, timeout: 7000 }
+          : { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }
+      );
+    };
+    locate(false);
   };
 
   // Debounced search logic
   useEffect(() => {
+    let cancelled = false;
+    const request = selection.current;
     const timer = setTimeout(async () => {
       if (searchQuery && searchQuery !== displayAddress && showDropdown) {
         setIsSearching(true);
@@ -164,6 +215,7 @@ export function LocationPicker({ value, onChange }: { value: string; onChange: (
             headers: { 'Accept-Language': 'en' }
           });
           const data = await res.json();
+          if (cancelled || request !== selection.current) return;
           const results = data || [];
           
           if (results.length === 1) {
@@ -190,17 +242,20 @@ export function LocationPicker({ value, onChange }: { value: string; onChange: (
         } catch (e) {
           console.error("Search failed", e);
         } finally {
-          setIsSearching(false);
+          if (!cancelled && request === selection.current) setIsSearching(false);
         }
       } else {
         setSearchResults([]);
         setSelectedIndex(-1);
       }
     }, 600); // 600ms debounce
-    return () => clearTimeout(timer);
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [searchQuery, showDropdown, displayAddress]);
 
   const selectSearchResult = (result: any) => {
+    setLocating(false);
+    setGpsError("");
+    setGpsAccuracy(null);
     const lat = parseFloat(result.lat);
     const lng = parseFloat(result.lon);
     setPosition([lat, lng]);
@@ -245,6 +300,10 @@ export function LocationPicker({ value, onChange }: { value: string; onChange: (
             value={searchQuery}
             required
             onChange={(e) => {
+              selection.current++;
+              setLocating(false);
+              setGpsError("");
+              setGpsAccuracy(null);
               setSearchQuery(e.target.value);
               setShowDropdown(true);
             }}
@@ -278,10 +337,16 @@ export function LocationPicker({ value, onChange }: { value: string; onChange: (
             </div>
           )}
         </div>
-        <Button type="button" variant="outline" size="icon" onClick={handleCurrentLocation} title="Use Current Location">
-          <LocateFixed className="h-4 w-4" />
-        </Button>
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" onClick={handleCurrentLocation} disabled={locating} className="min-h-11">
+          <LocateFixed className="size-4" aria-hidden="true" />
+          {locating ? "Finding your location…" : "Use my location"}
+        </Button>
+        {locating && <span role="status" className="text-xs text-muted-foreground">{approximate ? "Trying an approximate location…" : "Waiting for device location."}</span>}
+        {!locating && gpsAccuracy !== null && <span role="status" className="text-xs text-muted-foreground">{approximate ? "Approximate location · check or adjust the pin" : "Location selected"} · estimated accuracy ±{gpsAccuracy} m</span>}
+      </div>
+      {gpsError && <p role="alert" className="text-sm text-destructive">{gpsError}</p>}
 
       <div className="border border-border rounded-lg overflow-hidden relative z-0 h-[250px]">
         {!isOnline ? (
@@ -296,8 +361,8 @@ export function LocationPicker({ value, onChange }: { value: string; onChange: (
             scrollWheelZoom={true}
           >
             <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
             <MapEvents onLocationSelect={handleMapClickOrDrag} />
             {position && (

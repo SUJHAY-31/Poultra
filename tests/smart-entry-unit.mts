@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { buildValues } from "../src/lib/smart-entry.ts";
+const today = "2026-12-07";
+const context = { farm: "farm", batch: "batch", date: today };
+assert.deepEqual(buildValues({ ...context, values: { mortality: "0", feedKg: "600", waterLitres: "", eggs: "0" } }, today), { mortality: 0, feedKg: 600, eggs: 0 });
+assert.throws(() => buildValues({ ...context, values: {} }, today), /empty/);
+assert.throws(() => buildValues({ ...context, batch: "", values: { eggs: "3" } }, today), /context/);
+assert.throws(() => buildValues({ ...context, date: "2026-02-30", values: { eggs: "3" } }, today), /context/);
+assert.throws(() => buildValues({ ...context, values: { mortality: "1.5" } }, today), /amount/);
+assert.throws(() => buildValues({ ...context, values: { weightKg: "0" } }, today), /amount/);
+assert.throws(() => buildValues({ ...context, date: "2026-12-06", values: { mortality: "10" } }, today), /today/);
+console.log("Smart Entry validation passed.");

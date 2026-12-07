@@ -107,7 +107,7 @@ function FarmsPage() {
           </div>
           <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setEditing(null); }}>
             <DialogTrigger asChild><Button><Plus className="mr-1 h-4 w-4" />Add farm</Button></DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto">
               <DialogHeader><DialogTitle>{editing ? "Edit farm" : "Add new farm"}</DialogTitle></DialogHeader>
               <form onSubmit={submit} className="space-y-3">
                 <div><Label>Farm name</Label><Input name="name" required defaultValue={editing?.name} /></div>

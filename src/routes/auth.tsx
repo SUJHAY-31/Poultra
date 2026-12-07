@@ -1,7 +1,8 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
-import { Eye, EyeOff, Lock, User, ShieldCheck } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import "./auth-motion.css";
+import { Eye, EyeOff, Lock, User, ShieldCheck, Pause, Play } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
@@ -22,25 +23,39 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const nav = useNavigate();
-  const { user, loading } = useAuth();
+  const { user, loading, recoveryUserId } = useAuth();
+  const reduceMotion = useReducedMotion();
+  const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const suggestedEmail = /@gamil\.com$/i.test(email.trim()) ? email.trim().replace(/@gamil\.com$/i, "@gmail.com") : null;
 
   useEffect(() => {
-    if (!loading && user) nav({ to: "/dashboard", replace: true });
-  }, [user, loading, nav]);
+    if (loading || !user) return;
+    if (user.id === recoveryUserId) {
+      void nav({ to: "/reset-password", search: { recovery: true }, replace: true });
+    } else {
+      void nav({ to: "/dashboard", replace: true });
+    }
+  }, [user, loading, nav, recoveryUserId]);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    setLoginError("");
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      setLoginError(error.code === "invalid_credentials" || error.message === "Invalid login credentials"
+        ? "Sign-in failed. Check the exact email address you registered with and your password."
+        : error.message);
+      return;
+    }
     toast.success("Welcome back!");
     nav({ to: "/dashboard", replace: true });
   };
@@ -60,7 +75,7 @@ function AuthPage() {
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Account created — signing you in…");
-    const { error: e2 } = await supabase.auth.signInWithPassword({ email, password });
+    const { error: e2 } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (!e2) nav({ to: "/dashboard", replace: true });
   };
 
@@ -185,48 +200,6 @@ function AuthPage() {
           flex-shrink: 0;
         }
 
-        .remember-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 1.1rem;
-        }
-        .remember-label {
-          display: flex;
-          align-items: center;
-          gap: 0.45rem;
-          cursor: pointer;
-          font-size: 0.82rem;
-          color: #444;
-          user-select: none;
-        }
-        .checkbox {
-          width: 17px;
-          height: 17px;
-          border-radius: 3px;
-          border: 2px solid #ccc;
-          background: transparent;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          transition: all 0.15s;
-        }
-        .checkbox.checked {
-          border-color: #2d7a2d;
-          background: #2d7a2d;
-        }
-        .forgot-btn {
-          background: none;
-          border: none;
-          color: #3c8c3c;
-          font-size: 0.82rem;
-          font-weight: 600;
-          cursor: pointer;
-          padding: 0;
-          font-family: inherit;
-        }
-
         .submit-btn {
           width: 100%;
           display: flex;
@@ -307,6 +280,19 @@ function AuthPage() {
         }
         .badge-dot { color: #ddd; }
         .auth-mobile-brand { display: none; }
+        .auth-page, .auth-left, .auth-right { background: #fff; }
+        .auth-left { flex: 0 1 auto; }
+        .auth-left img {
+          width: auto;
+          max-width: 56vw;
+          max-height: 100dvh;
+        }
+        .auth-card { max-width: 428px; border-color: #dae6de; box-shadow: 0 20px 55px -35px #16482b80; }
+        .auth-card .subtitle { color: #596b61; }
+        .input-row { border-color: #d9e4db; background: #f8fbf8; }
+        .input-icon, .eye-btn { color: #537363; }
+        .submit-btn { background: #14532d; }
+        .switch-text { color: #596b61; }
 
         @media (max-width: 767px) {
           .auth-left { display: none; }
@@ -324,7 +310,6 @@ function AuthPage() {
           .auth-card { padding: 1.5rem clamp(.9rem, 5vw, 1.5rem); }
           .input-row input { font-size: 1rem; }
           .eye-btn { min-width: 32px; min-height: 28px; justify-content: center; }
-          .remember-row { flex-wrap: wrap; gap: .5rem; }
         }
       `}</style>
 
@@ -336,10 +321,16 @@ function AuthPage() {
 
         {/* ── RIGHT: Login card ── */}
         <div className="auth-right">
+          <div className={paused ? "auth-motion auth-motion-paused" : "auth-motion"} aria-hidden="true">
+            <div className="auth-motion-light" />
+            <div className="auth-motion-orbits"><i /><i /><i /></div>
+            <div className="auth-motion-sphere" />
+            <div className="auth-motion-crystal" />
+          </div>
           <div className="auth-mobile-brand"><img width={32} height={32} src="/icon-192.png" alt="" />POULTRA</div>
           <motion.div
             className="auth-card"
-            initial={{ opacity: 0, y: 18 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
           >
@@ -385,6 +376,12 @@ function AuthPage() {
                 />
               </div>
 
+              {suggestedEmail && (
+                <button type="button" className="mb-4 rounded-sm text-sm font-semibold text-primary underline" onClick={() => setEmail(suggestedEmail)}>
+                  Use @gmail.com
+                </button>
+              )}
+
               {/* Password */}
               <label className="field-label" htmlFor="auth-password">Password</label>
               <div className="input-row">
@@ -408,23 +405,8 @@ function AuthPage() {
                 </button>
               </div>
 
-              {/* Remember me + Forgot password */}
-              {mode === "login" && (
-                <div className="remember-row">
-                  <label className="remember-label" onClick={() => setRememberMe(!rememberMe)}>
-                    <div className={`checkbox ${rememberMe ? "checked" : ""}`}>
-                      {rememberMe && (
-                        <svg width="9" height="7" viewBox="0 0 9 7" fill="none">
-                          <path d="M1 3.5L3 5.5L8 1" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      )}
-                    </div>
-                    Remember me
-                  </label>
-                  <button type="button" className="forgot-btn">Forgot Password?</button>
-                </div>
-              )}
-
+              {mode === "login" && loginError && <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-sm text-destructive">{loginError}</p>}
+              {mode === "login" && <div className="mb-3 text-right"><Link to="/reset-password" search={{ recovery: false }} className="text-sm font-semibold text-primary underline">Forgot password?</Link></div>}
               {/* Submit */}
               <button type="submit" className="submit-btn" disabled={busy}>
                 {busy ? "Please wait…" : mode === "login" ? "Log In" : "Create Account"}
@@ -477,6 +459,10 @@ function AuthPage() {
             <span className="badge-dot">·</span>
             <span>Intelligent</span>
           </div>
+          <button type="button" className="auth-motion-toggle" onClick={() => setPaused(value => !value)}>
+            {paused ? <Play size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}
+            {paused ? "Resume background motion" : "Pause background motion"}
+          </button>
         </div>
       </div>
     </>

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatCard } from "@/components/stat-card";
 import { formatLocalDate, useDateFilter } from "@/lib/date-filter-context";
+import { smartEntryEnabled } from "@/lib/smart-entry";
 import { readFeedIntake, saveFeedIntake } from "@/lib/feed-intake";
 
 export const Route = createFileRoute("/_authenticated/feed")({
@@ -155,7 +156,7 @@ function FeedPage() {
         </Dialog>
       </div>
 
-      {user && farms.length > 0 && <DailyFeedIntake key={user.id + ":" + selectedFarm} farms={farms} userId={user.id} preferredFarm={selectedFarm} />}
+      {smartEntryEnabled ? <section id="daily-intake" className="rounded-2xl border bg-card p-4"><h2 className="font-semibold">Daily feed intake</h2><Link className="overview-link" to="/smart-entry">Record intake with Smart Entry</Link></section> : user && farms.length > 0 && <DailyFeedIntake key={user.id + ":" + selectedFarm} farms={farms} userId={user.id} preferredFarm={selectedFarm} />}
 
       {lowFeed && rows.length > 0 && (
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4 text-warning-foreground">

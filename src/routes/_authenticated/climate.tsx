@@ -230,7 +230,7 @@ function ClimatePage() {
     queryFn: async () => {
       if (!activeFarmId) return [];
       
-      let boundaryDate = new Date();
+      const boundaryDate = new Date();
       if (chartTimeRange === "24h") boundaryDate.setHours(boundaryDate.getHours() - 24);
       else if (chartTimeRange === "7d") boundaryDate.setDate(boundaryDate.getDate() - 7);
       else if (chartTimeRange === "30d") boundaryDate.setDate(boundaryDate.getDate() - 30);

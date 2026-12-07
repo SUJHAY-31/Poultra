@@ -71,7 +71,7 @@ function EggsPage() {
 
   while (curr <= end) {
     const key = formatLocalDate(curr);
-    let c = rows.filter((r) => r.production_date === key).reduce((s, r) => s + r.egg_count, 0);
+    const c = rows.filter((r) => r.production_date === key).reduce((s, r) => s + r.egg_count, 0);
     
 
     chartData.push({

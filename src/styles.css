@@ -155,3 +155,34 @@
   filter: invert(1) hue-rotate(180deg) brightness(95%) contrast(90%);
 }
 
+@utility overview-select {
+  min-height: 2.65rem;
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--foreground);
+  padding: .5rem .7rem;
+  font-size: .875rem;
+}
+@utility overview-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  min-height: 2rem;
+  color: var(--primary);
+  font-size: .75rem;
+  font-weight: 600;
+}
+@utility overview-empty {
+  display: grid;
+  min-height: 11rem;
+  place-content: center;
+  justify-items: center;
+  gap: .65rem;
+  padding: 1rem;
+  color: var(--muted-foreground);
+  text-align: center;
+  font-size: .875rem;
+}

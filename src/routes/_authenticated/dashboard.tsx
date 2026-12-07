@@ -1,328 +1,203 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "motion/react";
-import { Bird, Activity, Egg, Wheat, Thermometer, Droplets, AlertTriangle, TrendingUp, Bell, ArrowRight } from "lucide-react";
-import { AreaChart, Area, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar } from "recharts";
-import { Link } from "@tanstack/react-router";
+import { Activity, AlertTriangle, ArrowUpRight, Bell, Bird, ClipboardList, Droplets, Egg, Plus, Thermometer, TrendingUp, Wheat } from "lucide-react";
+import { AreaChart, Area, BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
 import { StatCard } from "@/components/stat-card";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
-import { useDateFilter, formatLocalDate } from "@/lib/date-filter-context";
+import { useDateFilter, type DateRangeType } from "@/lib/date-filter-context";
+import { useAuth } from "@/lib/auth-context";
+import { smartEntryEnabled } from "@/lib/smart-entry";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — PoultryOps" }] }),
+  head: () => ({ meta: [{ title: "Dashboard — POULTRA" }] }),
   component: Dashboard,
 });
+type RecordedClimate = { temperature_c: number | null; humidity_pct: number | null; recorded_at: string; source: string };
+type ClimateLogQuery = PromiseLike<{ data: { temperature: number | null; humidity: number | null; created_at: string; weather_condition: string | null }[] | null }> & {
+  select(columns: string): ClimateLogQuery;
+  order(column: string, options: { ascending: boolean }): ClimateLogQuery;
+  limit(count: number): ClimateLogQuery;
+  eq(column: string, value: string): ClimateLogQuery;
+};
 
-// We will dynamically generate alerts and feed silo data from our queries
-// Predictive analytics and COOP_TEMPS mock constants removed
-
-function alertDot(level: string) {
-  if (level === "alert") return "bg-destructive";
-  if (level === "warn")  return "bg-warning";
-  return "bg-success";
-}
-function alertBadge(level: string) {
-  if (level === "alert") return "destructive" as const;
-  if (level === "warn")  return "secondary"   as const;
-  return "default" as const;
-}
-function alertLabel(level: string) {
-  if (level === "alert") return "ALERT";
-  if (level === "warn")  return "WATCH";
-  return "RESOLVED";
-}
-
-function siloBg(tone: "ok" | "mid" | "low") {
-  if (tone === "ok")  return "bg-success";
-  if (tone === "mid") return "bg-warning";
-  return "bg-destructive";
-}
-function siloText(tone: "ok" | "mid" | "low") {
-  if (tone === "ok")  return "text-success";
-  if (tone === "mid") return "text-warning";
-  return "text-destructive";
-}
-
-function predBadge(tone: "success" | "warning" | "danger" | "default") {
-  if (tone === "success") return "default"     as const;
-  if (tone === "danger")  return "destructive" as const;
-  return "secondary" as const;
-}
+const ranges = ["Today", "Yesterday", "Last 7 Days", "Last 30 Days", "Custom Range"] as const;
+const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const dateLabel = (value: string) => new Date(value + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 function Dashboard() {
-  const { startDate, endDate, selectedFarm } = useDateFilter();
-  const isSingleDay = startDate === endDate;
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["dashboard", startDate, endDate, selectedFarm],
+  const { user } = useAuth();
+  const { startDate, endDate, selectedFarm: sharedFarm, rangeType, setFilter } = useDateFilter();
+  const [farmFilter, setFarmFilter] = useState<string>();
+  const selectedFarm = farmFilter ?? sharedFarm;
+  const farms = useQuery({
+    enabled: !!user,
+    queryKey: ["overview-farms", user?.id],
     queryFn: async () => {
-      // Build queries with date filters
-      let farmsQuery = supabase.from("farms").select("bird_count, capacity");
-      let batchesQuery = supabase.from("bird_batches").select("bird_count, health_status");
-      let eggsQuery = supabase.from("egg_production").select("production_date, egg_count").order("production_date", { ascending: false });
-      let feedQuery = supabase.from("feed_records").select("quantity_kg, consumed_kg, purchase_date");
-      let healthQuery = supabase.from("health_records").select("recovered, record_date").eq("recovered", false);
-      let envQuery = supabase.from("environment_readings").select("temperature_c, humidity_pct, recorded_at").order("recorded_at", { ascending: false }).limit(1);
-
-      if (startDate && endDate) {
-        eggsQuery = eggsQuery.gte("production_date", startDate).lte("production_date", endDate);
-        feedQuery = feedQuery.gte("purchase_date", startDate).lte("purchase_date", endDate);
-        healthQuery = healthQuery.gte("record_date", startDate).lte("record_date", endDate);
-        // Note: env readings are generally real-time so we fetch last reading, but can filter if needed
-      }
-
-      let climateLogRes: { data: any[] | null } = { data: null };
-      try {
-        const { data, error } = await supabase.from("climate_logs").select("temperature, humidity, created_at").order("created_at", { ascending: false }).limit(1);
-        if (!error && data) {
-          climateLogRes.data = data;
-        }
-      } catch (err) {
-        console.warn("Failed to fetch climate_logs inside dashboard:", err);
-      }
-
-      const [farms, batches, eggs, feed, health, env] = await Promise.all([
-        farmsQuery,
-        batchesQuery,
-        eggsQuery,
-        feedQuery,
-        healthQuery,
-        envQuery
-      ]);
-
-      let latestClimate: { temperature_c: number | null; humidity_pct: number | null; recorded_at: string | null } = {
-        temperature_c: null,
-        humidity_pct: null,
-        recorded_at: null
-      };
-
-      if (climateLogRes.data && climateLogRes.data.length > 0) {
-        const cLog = climateLogRes.data[0];
-        latestClimate = {
-          temperature_c: cLog.temperature,
-          humidity_pct: cLog.humidity,
-          recorded_at: cLog.created_at
-        };
-      } else if (env.data && env.data.length > 0) {
-        const eRead = env.data[0];
-        latestClimate = {
-          temperature_c: eRead.temperature_c,
-          humidity_pct: eRead.humidity_pct,
-          recorded_at: eRead.recorded_at
-        };
-      }
-
-      return {
-        farms: farms.data ?? [],
-        batches: batches.data ?? [],
-        eggs: eggs.data ?? [],
-        feed: feed.data ?? [],
-        sickRecords: health.data ?? [],
-        env: latestClimate
-      };
+      const { data, error } = await supabase.from("farms").select("id, name, bird_count").order("name");
+      if (error) throw error;
+      return data;
     },
   });
+  const farm = farms.data?.find(item => item.id === selectedFarm || item.name === selectedFarm);
+  const invalidFarm = !!farms.data && selectedFarm !== "All Farms" && !farm;
+  const data = useQuery({
+    enabled: !!farms.data && !invalidFarm && startDate <= endDate,
+    queryKey: ["dashboard", user?.id, farm?.id, startDate, endDate],
+    queryFn: async () => {
+      let batches = supabase.from("bird_batches").select("bird_count, health_status");
+      let eggs = supabase.from("egg_production").select("production_date, egg_count").gte("production_date", startDate).lte("production_date", endDate).order("production_date");
+      let feed = supabase.from("feed_records").select("quantity_kg, consumed_kg").lte("purchase_date", endDate);
+      let health = supabase.from("health_records").select("id").eq("recovered", false).gte("record_date", startDate).lte("record_date", endDate);
+      let climate = supabase.from("environment_readings").select("temperature_c, humidity_pct, recorded_at").order("recorded_at", { ascending: false }).limit(96);
+      if (farm) {
+        batches = batches.eq("farm_id", farm.id);
+        eggs = eggs.eq("farm_id", farm.id);
+        feed = feed.eq("farm_id", farm.id);
+        health = health.eq("farm_id", farm.id);
+        climate = climate.eq("farm_id", farm.id);
+      }
+      const [batch, egg, stock, cases, sensor] = await Promise.all([batches, eggs, feed, health, climate]);
+      if (batch.error || egg.error || stock.error || cases.error || sensor.error) throw new Error("Could not load dashboard records.");
+      let latest: RecordedClimate | undefined;
+      if (sensor.data[0]) latest = { ...sensor.data[0], source: "Indoor sensor reading" };
+      if (!latest) {
+        let logs = (supabase.from("climate_logs" as never) as unknown as ClimateLogQuery)
+          .select("temperature, humidity, created_at, weather_condition").order("created_at", { ascending: false }).limit(1);
+        if (farm) logs = logs.eq("farm_id", farm.id);
+        const reading = (await logs).data?.[0];
+        if (reading) latest = { temperature_c: reading.temperature, humidity_pct: reading.humidity, recorded_at: reading.created_at,
+          source: reading.weather_condition === "Manual Override Log" ? "Manual climate log" : "Outdoor weather log" };
+      }
+      return { batches: batch.data, eggs: egg.data, stock: stock.data, cases: cases.data, sensor: latest, climateHistory: sensor.data };
+    },
+  });
+  const records = data.data;
+  const totals = new Map<string, number>();
+  for (const row of records?.eggs ?? []) totals.set(row.production_date, (totals.get(row.production_date) ?? 0) + row.egg_count);
+  const chart = [...totals].map(([date, eggs]) => ({ day: dateLabel(date), eggs }));
+  const eggCount = chart.reduce((sum, row) => sum + row.eggs, 0);
+  const flock = (farm ? [farm] : farms.data ?? []).reduce((sum, row) => sum + (row.bird_count ?? 0), 0);
+  const healthy = records?.batches.filter(row => row.health_status === "healthy").reduce((sum, row) => sum + (row.bird_count ?? 0), 0) ?? 0;
+  const atRisk = records?.batches.filter(row => row.health_status !== "healthy").reduce((sum, row) => sum + (row.bird_count ?? 0), 0) ?? 0;
+  const stock = records?.stock.reduce((sum, row) => sum + Number(row.quantity_kg) - Number(row.consumed_kg), 0) ?? 0;
+  const sensor = records?.sensor;
+  const recentClimate = (records?.climateHistory ?? []).filter(reading =>
+    reading.temperature_c != null && Date.parse(reading.recorded_at) >= Date.now() - 86400000)
+    .reverse().map(reading => ({
+      time: new Date(reading.recorded_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
+      temperature: reading.temperature_c,
+    }));
+  const busy = farms.isPending || (data.isPending && !invalidFarm && !farms.isError && startDate <= endDate);
 
-  const totalBirds   = data?.farms.reduce((s, f) => s + (f.bird_count ?? 0), 0) ?? 0;
-  const healthyBirds = data?.batches.filter((b) => b.health_status === "healthy").reduce((s, b) => s + (b.bird_count ?? 0), 0) ?? 0;
-  const sickBirds    = data?.batches.filter((b) => b.health_status !== "healthy").reduce((s, b) => s + (b.bird_count ?? 0), 0) ?? 0;
-  
-  // Calculate feed available
-  let feedAvail = data?.feed.reduce((s, f) => s + Number(f.quantity_kg ?? 0) - Number(f.consumed_kg ?? 0), 0) ?? 0;
+  return <div className="space-y-6">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="font-display text-3xl font-semibold">Dashboard</h1>
+        <p className="text-sm text-muted-foreground">Real-time view of your farms and flock.</p>
+      </div>
+      <Button asChild><Link to={smartEntryEnabled ? "/smart-entry" : "/register"}><Plus size={16} /> {smartEntryEnabled ? "Smart Entry" : "Operations Register"}</Link></Button>
+    </header>
 
-  // Calculate egg statistics based on filtered data
-  const totalEggs = data?.eggs.reduce((s, e) => s + e.egg_count, 0) ?? 0;
-  const eggsCount = data?.eggs.length ?? 0;
-  const avgEggs = eggsCount > 0 ? totalEggs / eggsCount : 0;
-  const mortality = totalBirds > 0 ? ((sickBirds / totalBirds) * 100).toFixed(1) : "0";
+    <section aria-label="Dashboard filters" className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 shadow-card sm:px-4">
+      <label className="grid min-w-[135px] flex-1 gap-1 text-xs font-semibold text-muted-foreground sm:flex-none">
+        Farm<select className="overview-select" value={farm?.id ?? (invalidFarm ? "" : "All Farms")} onChange={event => setFarmFilter(event.target.value)}>
+          {invalidFarm && <option value="">Choose a farm</option>}
+          <option value="All Farms">All farms</option>
+          {farms.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      <label className="grid min-w-[135px] flex-1 gap-1 text-xs font-semibold text-muted-foreground sm:flex-none">
+        Period<select className="overview-select" value={rangeType} onChange={event => setFilter({ rangeType: event.target.value as DateRangeType })}>
+          {!ranges.some(range => range === rangeType) && <option value={rangeType}>{rangeType}</option>}
+          {ranges.map(range => <option key={range}>{range}</option>)}
+        </select>
+      </label>
+      {rangeType === "Custom Range" && <>
+        <label className="grid gap-1 text-xs font-semibold text-muted-foreground">From<input className="overview-select" type="date" value={startDate} max={endDate} onChange={event => { if (event.target.value) setFilter({ startDate: event.target.value }); }} /></label>
+        <label className="grid gap-1 text-xs font-semibold text-muted-foreground">To<input className="overview-select" type="date" value={endDate} min={startDate} onChange={event => { if (event.target.value) setFilter({ endDate: event.target.value }); }} /></label>
+      </>}
+      <p className="mb-2 ml-auto text-xs tabular-nums text-muted-foreground">{dateLabel(startDate)}{startDate !== endDate && " – " + dateLabel(endDate)}</p>
+    </section>
 
-  // Build dynamic chart points for egg production
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  const diffDays = Math.ceil(Math.abs(end.getTime() - start.getTime()) / (86400000)) + 1;
-  
-  const chartData = [];
-  const curr = new Date(start);
-  const step = Math.max(1, Math.ceil(diffDays / 15)); // max 15 points on chart
+    {(data.isError || farms.isError) && <div className="rounded-2xl border border-destructive/30 bg-card p-4 text-sm" role="alert">
+      Could not load dashboard records. <button type="button" className="font-semibold text-primary underline" onClick={() => { if (farms.isError) void farms.refetch(); else void data.refetch(); }}>Retry</button>
+    </div>}
+    {invalidFarm && <p className="rounded-2xl border bg-card p-4 text-sm">Select an available farm to view its records.</p>}
+    {busy && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-label="Loading dashboard">
+      {[0,1,2,3,4,5,6,7].map(item => <div key={item} className="h-28 animate-pulse rounded-2xl border bg-muted" />)}
+    </div>}
+    {records && <>
+      <section aria-label="Key farm metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon={Bird} label="Total Birds" value={number.format(flock)} hint={farm ? farm.name : number.format(farms.data?.length ?? 0) + " registered farms"} delay={0.02} />
+        <StatCard icon={Activity} label="Healthy Birds" value={records.batches.length ? number.format(healthy) : "—"} hint={records.batches.length ? undefined : "No batch records"} tone="success" delay={0.04} />
+        <StatCard icon={AlertTriangle} label="Sick / At-risk" value={records.batches.length ? number.format(atRisk) : "—"} tone={atRisk > 0 ? "warning" : "default"} delay={0.06} />
+        <StatCard icon={Wheat} label="Feed Available" value={records.stock.length ? number.format(stock) + " kg" : "—"} hint={records.stock.length ? "From recorded stock" : "No feed records"} delay={0.08} />
+        <StatCard icon={Egg} label="Eggs Collected" value={chart.length ? number.format(eggCount) : "—"} hint={chart.length ? "Selected period" : "No production records"} tone="success" delay={0.10} />
+        <StatCard icon={TrendingUp} label="Avg Eggs / Recorded Day" value={chart.length ? number.format(eggCount / chart.length) : "—"} delay={0.12} />
+        <StatCard icon={Thermometer} label="Temperature" value={sensor?.temperature_c == null ? "—" : number.format(sensor.temperature_c) + " °C"} hint={sensor?.source} delay={0.14} />
+        <StatCard icon={Droplets} label="Humidity" value={sensor?.humidity_pct == null ? "—" : number.format(sensor.humidity_pct) + "%"} hint={sensor?.source} delay={0.16} />
+      </section>
 
-  while (curr <= end) {
-    const key = formatLocalDate(curr);
-    
-    // Find count in query data
-    let c = data?.eggs.filter((e) => e.production_date === key).reduce((s, e) => s + e.egg_count, 0) ?? 0;
-
-    chartData.push({
-      day: curr.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-      eggs: c
-    });
-    
-    curr.setDate(curr.getDate() + step);
-  }
-
-  // Simulated 24-hr climate for the summary chart (removed mock data)
-  const climateChart: any[] = [];
-
-  return (
-    <div className="space-y-6">
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex justify-between items-center">
-        <div>
-          <h1 className="font-display text-3xl font-semibold">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">Real-time view of your farms and flock.</p>
-        </div>
-        <div className="text-xs bg-muted border border-border px-3 py-1 rounded font-mono text-muted-foreground">
-          Global filter: {startDate} to {endDate}
-        </div>
-      </motion.div>
-
-      {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-muted" />)}
-        </div>
-      ) : (
-        <>
-          {/* KPI row */}
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <StatCard icon={Bird}          label="Total Birds"        value={totalBirds.toLocaleString()}                                   tone="default"  delay={0.02} />
-            <StatCard icon={Activity}      label="Healthy Birds"      value={healthyBirds.toLocaleString()}                                tone="success"  delay={0.04} />
-            <StatCard icon={AlertTriangle} label="Sick / At-risk"     value={sickBirds.toLocaleString()}                                         tone="warning"  delay={0.06} />
-            <StatCard icon={Wheat}         label="Feed Available"     value={`${feedAvail.toFixed(0)} kg`}                                             tone="default"  delay={0.08} />
-            <StatCard icon={Egg}           label={isSingleDay ? "Eggs Today" : "Total Eggs Collected"} value={totalEggs.toLocaleString()} tone="success"  delay={0.10} />
-            <StatCard icon={TrendingUp}    label={isSingleDay ? "Eggs This Month" : "Avg Eggs / Day"}  value={Math.round(avgEggs).toLocaleString()}                                 tone="default"  delay={0.12} />
-            <StatCard icon={Thermometer}   label="Temperature"        value={data?.env?.temperature_c != null ? `${data.env.temperature_c}°C` : "N/A"} hint={tempStatus(data?.env?.temperature_c ?? null)} tone={tempTone(data?.env?.temperature_c ?? null)} delay={0.14} />
-            <StatCard icon={Droplets}      label="Humidity"           value={data?.env?.humidity_pct  != null ? `${data.env.humidity_pct}%`  : "N/A"} hint={`Mortality ${mortality}%`} tone="default" delay={0.16} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="min-w-0 rounded-2xl border bg-card p-4 shadow-card sm:p-6">
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
+            <div><h2 className="font-display text-xl font-semibold">Egg production trends</h2><p className="text-sm text-muted-foreground">Recorded daily totals</p></div>
+            <Link className="overview-link" to="/eggs">View production <ArrowUpRight size={15} /></Link>
           </div>
-
-          {/* Charts row */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            {/* Egg production chart */}
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="rounded-2xl border border-border bg-card p-5 shadow-card">
-              <div className="mb-4">
-                <h2 className="font-display text-lg font-semibold">Egg production trends</h2>
-                <p className="text-xs text-muted-foreground">Daily egg counts filtered for the selected timeline</p>
-              </div>
-              <div className="h-56">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData}>
-                    <defs>
-                      <linearGradient id="eggGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%"   stopColor="oklch(0.62 0.18 145)" stopOpacity={0.5} />
-                        <stop offset="100%" stopColor="oklch(0.62 0.18 145)" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.90 0.02 140)" />
-                    <XAxis dataKey="day" stroke="oklch(0.50 0.02 150)" fontSize={11} />
-                    <YAxis stroke="oklch(0.50 0.02 150)" fontSize={11} />
-                    <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid oklch(0.90 0.02 140)", fontSize: 12 }} />
-                    <Area type="monotone" dataKey="eggs" stroke="oklch(0.36 0.08 150)" fill="url(#eggGrad)" strokeWidth={2} dot={false} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </motion.div>
-
-            {/* 24-hr climate chart */}
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }} className="rounded-2xl border border-border bg-card p-5 shadow-card">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <h2 className="font-display text-lg font-semibold">24-hr climate — all coops</h2>
-                  <p className="text-xs text-muted-foreground">Temperature trend (°C)</p>
-                </div>
-                <Link to="/climate" className="flex items-center gap-1 text-xs text-primary hover:underline">
-                  View full climate <ArrowRight className="h-3 w-3" />
-                </Link>
-              </div>
-              <div className="h-56">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={climateChart.filter((_, i) => i % 3 === 0)}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.90 0.02 140)" />
-                    <XAxis dataKey="hr" stroke="oklch(0.50 0.02 150)" fontSize={11} />
-                    <YAxis domain={[18, 36]} stroke="oklch(0.50 0.02 150)" fontSize={11} />
-                    <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid oklch(0.90 0.02 140)", fontSize: 12 }} formatter={(v: number) => [`${v}°C`, "Temp"]} />
-                    <Bar dataKey="temp" fill="oklch(0.62 0.18 145)" radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </motion.div>
+          {chart.length > 0 ? <div className="h-56 min-w-0 overflow-hidden" role="img" aria-label={"Recorded egg production totaled " + number.format(eggCount)}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={chart} margin={{ top: 8, right: 12, left: -22, bottom: 2 }}>
+                <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 5" />
+                <XAxis dataKey="day" axisLine={false} tickLine={false} fontSize={11} stroke="var(--muted-foreground)" minTickGap={24} />
+                <YAxis allowDecimals={false} axisLine={false} tickLine={false} fontSize={11} stroke="var(--muted-foreground)" />
+                <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }} />
+                <Area type="monotone" name="Eggs" dataKey="eggs" stroke="var(--primary)" strokeWidth={2.5} fill="var(--accent)" dot={chart.length === 1} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div> : <div className="overview-empty"><Egg size={24} /><p>No egg production records for this period.</p></div>}
+        </section>
+        <section className="min-w-0 rounded-2xl border bg-card p-5 shadow-card">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+            <div><h2 className="font-display text-lg font-semibold">24-hour climate</h2><p className="text-xs text-muted-foreground">Recorded indoor temperature (°C)</p></div>
+            <Link className="overview-link" to="/climate">View full climate <ArrowUpRight size={15} /></Link>
           </div>
-
-          {/* Zone status + Feed silos + Predictions + Alerts */}
-          <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-4">
-
-            {/* Coop zone status */}
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="rounded-2xl border border-border bg-card p-5 shadow-card">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-display text-base font-semibold">Zone Status</h2>
-                <Link to="/climate" className="text-xs text-primary hover:underline">Details</Link>
-              </div>
-              <div className="space-y-3">
-                <div className="text-sm text-muted-foreground">No zone data available.</div>
-              </div>
-            </motion.div>
-
-            {/* Feed silos */}
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="rounded-2xl border border-border bg-card p-5 shadow-card">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-display text-base font-semibold">Feed Inventory</h2>
-                <Link to="/feed" className="text-xs text-primary hover:underline">Manage</Link>
-              </div>
-              <div className="space-y-4">
-                {data?.feed.length === 0 ? (
-                   <div className="text-sm text-muted-foreground">No feed data available.</div>
-                ) : (
-                  <div className="text-sm">Total Feed Available: <span className="font-semibold">{feedAvail} kg</span></div>
-                )}
-              </div>
-            </motion.div>
-
-            {/* Predictive analytics */}
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="rounded-2xl border border-border bg-card p-5 shadow-card">
-              <h2 className="font-display mb-4 text-base font-semibold">Predictive Analytics</h2>
-              <div className="space-y-3">
-                <div className="text-sm text-muted-foreground">Not enough historical data to generate predictions.</div>
-              </div>
-            </motion.div>
-
-            {/* Live alerts */}
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }} className="rounded-2xl border border-border bg-card p-5 shadow-card">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-display text-base font-semibold">Live Alerts</h2>
-                <Link to="/alerts" className="flex items-center gap-1 text-xs text-primary hover:underline">
-                  All alerts <ArrowRight className="h-3 w-3" />
-                </Link>
-              </div>
-              <div className="space-y-0">
-                {data?.sickRecords && data.sickRecords.length > 0 ? (
-                  <div className="flex gap-3 border-b border-border py-2.5 last:border-0">
-                    <div className="pt-1.5">
-                      <span className="block h-2 w-2 rounded-full bg-warning" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm">Unrecovered health records found</p>
-                    </div>
-                    <Badge variant="secondary" className="mt-1 shrink-0 text-xs">WATCH</Badge>
-                  </div>
-                ) : (
-                   <div className="text-sm text-muted-foreground">No active alerts.</div>
-                )}
-              </div>
-            </motion.div>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function tempStatus(t?: number | null) {
-  if (t == null) return "no reading";
-  if (t < 18 || t > 30) return "Critical";
-  if (t < 20 || t > 28) return "Warning";
-  return "Normal";
-}
-function tempTone(t?: number | null): "default" | "success" | "warning" | "danger" {
-  if (t == null) return "default";
-  if (t < 18 || t > 30) return "danger";
-  if (t < 20 || t > 28) return "warning";
-  return "success";
+          {recentClimate.length ? <div className="h-56 min-w-0 overflow-hidden" role="img" aria-label="Recorded temperature over the last 24 hours">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={recentClimate} margin={{ top: 8, right: 12, left: -18, bottom: 2 }}>
+                <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
+                <XAxis dataKey="time" fontSize={11} minTickGap={26} />
+                <YAxis fontSize={11} />
+                <Tooltip contentStyle={{ borderRadius: 12, background: "var(--card)" }} />
+                <Bar dataKey="temperature" maxBarSize={32} name="Temperature (°C)" fill="var(--success)" radius={[3,3,0,0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div> : <div className="overview-empty"><Thermometer size={24} /><p>No indoor sensor readings in the last 24 hours.</p></div>}
+        </section>
+      </div>
+      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="rounded-2xl border bg-card p-5 shadow-card">
+          <h2 className="font-display font-semibold">Zone Status</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{sensor ? sensor.source + " · " + new Date(sensor.recorded_at).toLocaleString() : "No climate readings available."}</p>
+          <Link className="overview-link" to="/climate">Climate details <ArrowUpRight size={14} /></Link>
+        </section>
+        <section className="rounded-2xl border bg-card p-5 shadow-card">
+          <h2 className="font-display font-semibold">Feed Inventory</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{records.stock.length ? number.format(stock) + " kg available" : "No feed records in this view."}</p>
+          <Link className="overview-link" to="/feed">Manage feed <ArrowUpRight size={14} /></Link>
+        </section>
+        <section className="rounded-2xl border bg-card p-5 shadow-card">
+          <h2 className="font-display font-semibold">Predictive Analytics</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Review the production outlook from feed and climate records.</p>
+          <Link className="overview-link" to="/alerts">Production outlook <ArrowUpRight size={14} /></Link>
+        </section>
+        <section className="rounded-2xl border bg-card p-5 shadow-card">
+          <h2 className="flex items-center gap-2 font-display font-semibold"><Bell size={16} />Live Alerts</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{number.format(records.cases.length)} open health records in this period</p>
+          <Link className="overview-link" to="/alerts">All alerts <ArrowUpRight size={14} /></Link>
+        </section>
+      </div>
+    </>}
+  </div>;
 }

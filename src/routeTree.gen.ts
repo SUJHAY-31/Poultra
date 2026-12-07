@@ -9,9 +9,12 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiVoiceEntryRouteImport } from './routes/api.voice-entry'
+import { Route as AuthenticatedSmartEntryRouteImport } from './routes/_authenticated/smart-entry'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedRegisterRouteImport } from './routes/_authenticated/register'
 import { Route as AuthenticatedHealthRouteImport } from './routes/_authenticated/health'
@@ -24,6 +27,11 @@ import { Route as AuthenticatedClimateRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedBatchesRouteImport } from './routes/_authenticated/batches'
 import { Route as AuthenticatedAlertsRouteImport } from './routes/_authenticated/alerts'
 
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
@@ -37,6 +45,16 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVoiceEntryRoute = ApiVoiceEntryRouteImport.update({
+  id: '/api/voice-entry',
+  path: '/api/voice-entry',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedSmartEntryRoute = AuthenticatedSmartEntryRouteImport.update({
+  id: '/smart-entry',
+  path: '/smart-entry',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
@@ -97,6 +115,7 @@ const AuthenticatedAlertsRoute = AuthenticatedAlertsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/alerts': typeof AuthenticatedAlertsRoute
   '/batches': typeof AuthenticatedBatchesRoute
   '/climate': typeof AuthenticatedClimateRoute
@@ -108,10 +127,13 @@ export interface FileRoutesByFullPath {
   '/health': typeof AuthenticatedHealthRoute
   '/register': typeof AuthenticatedRegisterRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/smart-entry': typeof AuthenticatedSmartEntryRoute
+  '/api/voice-entry': typeof ApiVoiceEntryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/alerts': typeof AuthenticatedAlertsRoute
   '/batches': typeof AuthenticatedBatchesRoute
   '/climate': typeof AuthenticatedClimateRoute
@@ -123,12 +145,15 @@ export interface FileRoutesByTo {
   '/health': typeof AuthenticatedHealthRoute
   '/register': typeof AuthenticatedRegisterRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/smart-entry': typeof AuthenticatedSmartEntryRoute
+  '/api/voice-entry': typeof ApiVoiceEntryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/alerts': typeof AuthenticatedAlertsRoute
   '/_authenticated/batches': typeof AuthenticatedBatchesRoute
   '/_authenticated/climate': typeof AuthenticatedClimateRoute
@@ -140,12 +165,15 @@ export interface FileRoutesById {
   '/_authenticated/health': typeof AuthenticatedHealthRoute
   '/_authenticated/register': typeof AuthenticatedRegisterRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/smart-entry': typeof AuthenticatedSmartEntryRoute
+  '/api/voice-entry': typeof ApiVoiceEntryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/auth'
+    | '/reset-password'
     | '/alerts'
     | '/batches'
     | '/climate'
@@ -157,10 +185,13 @@ export interface FileRouteTypes {
     | '/health'
     | '/register'
     | '/settings'
+    | '/smart-entry'
+    | '/api/voice-entry'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
+    | '/reset-password'
     | '/alerts'
     | '/batches'
     | '/climate'
@@ -172,11 +203,14 @@ export interface FileRouteTypes {
     | '/health'
     | '/register'
     | '/settings'
+    | '/smart-entry'
+    | '/api/voice-entry'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/reset-password'
     | '/_authenticated/alerts'
     | '/_authenticated/batches'
     | '/_authenticated/climate'
@@ -188,16 +222,27 @@ export interface FileRouteTypes {
     | '/_authenticated/health'
     | '/_authenticated/register'
     | '/_authenticated/settings'
+    | '/_authenticated/smart-entry'
+    | '/api/voice-entry'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiVoiceEntryRoute: typeof ApiVoiceEntryRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
@@ -218,6 +263,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/voice-entry': {
+      id: '/api/voice-entry'
+      path: '/api/voice-entry'
+      fullPath: '/api/voice-entry'
+      preLoaderRoute: typeof ApiVoiceEntryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/smart-entry': {
+      id: '/_authenticated/smart-entry'
+      path: '/smart-entry'
+      fullPath: '/smart-entry'
+      preLoaderRoute: typeof AuthenticatedSmartEntryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
@@ -311,6 +370,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHealthRoute: typeof AuthenticatedHealthRoute
   AuthenticatedRegisterRoute: typeof AuthenticatedRegisterRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedSmartEntryRoute: typeof AuthenticatedSmartEntryRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -325,6 +385,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHealthRoute: AuthenticatedHealthRoute,
   AuthenticatedRegisterRoute: AuthenticatedRegisterRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedSmartEntryRoute: AuthenticatedSmartEntryRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -334,6 +395,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
+  ApiVoiceEntryRoute: ApiVoiceEntryRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,12 @@
+node_modules
+dist
+.tanstack
+.env
+.env.*
+!.env.example
+.git
+test-results
+playwright-report
+
+.voice-venv
+**/__pycache__

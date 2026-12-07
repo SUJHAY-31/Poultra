@@ -1,0 +1,200 @@
+.auth-right {
+  position: relative;
+  isolation: isolate;
+}
+.auth-motion {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 1050px;
+  background:
+    linear-gradient(90deg, #fff 0%, #ffffff42 17%, transparent 36%),
+    radial-gradient(ellipse at 62% 46%, #f8fff2 5%, #e1efdf 65%, #a4c9ae 100%);
+}
+.auth-motion::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(90deg, #fff, #fff0 16%);
+}
+.auth-motion-light {
+  position: absolute;
+  top: -18%;
+  right: -5%;
+  width: 85%;
+  height: 70%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #fcffeaaf 0%, #c2eb9b4f 50%, #c2eb9b00 70%);
+  animation: auth-light-drift 16s ease-in-out infinite alternate;
+}
+.auth-motion-orbits {
+  position: absolute;
+  top: 25%;
+  left: 21%;
+  width: min(72vw, 860px);
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  animation: auth-orbits-turn 27s ease-in-out infinite alternate;
+}
+.auth-motion-orbits i {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border: 1px solid #47755e71;
+  border-left-color: #edfbee;
+  border-bottom-color: #c4e6ab;
+  border-radius: 50%;
+  box-shadow: 0 0 4px #fff9, inset 0 0 10px #9acf7b39;
+  transform: rotateX(57deg) rotateY(-19deg);
+}
+.auth-motion-orbits i:nth-child(2) {
+  inset: 10%;
+  border-width: 2px;
+  transform: rotateX(38deg) rotateY(48deg);
+}
+.auth-motion-orbits i:nth-child(3) {
+  inset: 18%;
+  transform: rotateX(-55deg) rotateY(24deg);
+}
+.auth-motion-sphere {
+  position: absolute;
+  bottom: -8%;
+  left: 3%;
+  width: clamp(138px, 22vw, 310px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 33% 22%, #ffffff 0%, transparent 32%),
+    radial-gradient(circle at 34% 27%, #e4f6ce 3%, #90c3a0 27%, #376850 60%, #102e20 84%, #4f8462 100%);
+  box-shadow: inset -13px -16px 30px #0c291b47, 18px 42px 62px -19px #23523c76;
+  animation: auth-sphere-float 13s ease-in-out infinite alternate;
+}
+.auth-motion-crystal {
+  position: absolute;
+  top: 7%;
+  right: 7%;
+  width: clamp(78px, 13vw, 180px);
+  aspect-ratio: 0.91;
+  background: linear-gradient(145deg, #eaffd0 8%, #93c19e 37%, #356947 77%, #183c2b);
+  clip-path: polygon(53% 0, 95% 30%, 100% 61%, 55% 100%, 9% 78%, 0 43%);
+  animation: auth-crystal-float 18s ease-in-out infinite alternate;
+}
+.auth-motion-crystal::before, .auth-motion-crystal::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+}
+.auth-motion-crystal::before {
+  background: linear-gradient(168deg, #f1ffda, #8cc38c 54%, #5a916768);
+  clip-path: polygon(53% 0, 95% 30%, 57% 46%, 0 43%);
+}
+.auth-motion-crystal::after {
+  background: linear-gradient(145deg, #9bdca2, #30513d 87%);
+  clip-path: polygon(57% 46%, 95% 30%, 100% 61%, 55% 100%);
+}
+.auth-motion-paused * { animation-play-state: paused !important; }
+.auth-right .auth-card {
+  background: #fffffff6;
+  border-color: #d4e4da;
+  box-shadow: 0 28px 62px -34px #1d4f3988, 0 1px 1px #fff inset;
+}
+.auth-right .security-badge, .auth-right .badge-dot { color: #425b4c; }
+.auth-motion-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  margin-top: .28rem;
+  padding: .2rem .66rem;
+  border-radius: .55rem;
+  color: #244d38;
+  font-size: .75rem;
+  font-weight: 600;
+}
+.auth-motion-toggle:hover { background: #edf5ef; }
+.auth-motion-toggle:focus-visible { outline: 2px solid #14532d; outline-offset: 2px; }
+
+@keyframes auth-light-drift {
+  from { transform: translate3d(4%, -3%, 0) scale(.9); }
+  to { transform: translate3d(-21%, 16%, 0) scale(1.2); }
+}
+@keyframes auth-orbits-turn {
+  from { transform: translate3d(-8%, -6%, -30px) rotateX(12deg) rotateZ(13deg); }
+  to { transform: translate3d(-17%, -15%, 32px) rotateX(-15deg) rotateZ(-18deg); }
+}
+@keyframes auth-sphere-float {
+  from { transform: translate3d(0, 0, -30px); }
+  to { transform: translate3d(12%, -13%, 26px); }
+}
+@keyframes auth-crystal-float {
+  from { transform: translate3d(0, 6%, 0) rotate(-14deg) rotateY(-18deg); }
+  to { transform: translate3d(-9%, -8%, 18px) rotate(12deg) rotateY(27deg); }
+}
+@media (max-width: 767px) {
+  .auth-motion { background: radial-gradient(ellipse at 16% 2%, #e3f2de, #f5faf4 65%, #e9f3e9); }
+  .auth-motion::after, .auth-motion-orbits { display: none; }
+  .auth-motion-crystal { top: 2%; right: -3%; width: 93px; }
+  .auth-motion-sphere { bottom: -9%; left: -13%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-motion *, .auth-motion-light { animation: none; }
+  .auth-motion-toggle { display: none; }
+}
+
+/* Poultry motif: warm shell tones against the farm-green backdrop. */
+.auth-motion-sphere,
+.auth-motion-crystal {
+  aspect-ratio: .73;
+  border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+  clip-path: none;
+  background:
+    radial-gradient(circle at 30% 20%, #fff9eb 0%, transparent 31%),
+    radial-gradient(ellipse at 34% 28%, #fff0d7 1%, #e4c098 28%, #bc8659 64%, #865b3c 96%);
+  box-shadow: inset -10px -11px 30px #71482655, 17px 32px 40px -14px #3a523975;
+}
+.auth-motion-sphere {
+  bottom: -10%;
+  left: 6%;
+  width: clamp(118px, 18vw, 258px);
+}
+.auth-motion-crystal {
+  top: 7%;
+  right: 8%;
+  width: clamp(74px, 10vw, 150px);
+  background:
+    radial-gradient(circle at 27% 22%, #fffef6 0%, transparent 30%),
+    radial-gradient(ellipse at 30% 33%, #fff9e8 0%, #ece0bd 48%, #afa37b 84%, #8d805a);
+}
+.auth-motion-sphere::before,
+.auth-motion-crystal::before {
+  position: absolute;
+  content: "";
+  inset: 0;
+  clip-path: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 28% 33%, #925537a0 0 1px, transparent 1.8px) 0 0 / 14px 19px,
+    radial-gradient(circle at 60% 56%, #76432884 0 .7px, transparent 1.6px) 7px 5px / 17px 13px,
+    radial-gradient(circle at 73% 41%, #92553788 0 .8px, transparent 1.6px) 5px 7px / 24px 19px;
+  mask-image: radial-gradient(ellipse at 67% 66%, #000 10%, #0007 52%, transparent 80%);
+  opacity: .76;
+}
+.auth-motion-crystal::after { content: none; }
+.auth-motion-orbits {
+  top: 43%;
+  left: 10%;
+  transform-origin: 40% 50%;
+}
+.auth-motion-orbits i {
+  border-color: #69876166 #ead7a79e #bda57d94 #a8c18b94;
+}
+@keyframes auth-sphere-float {
+  from { transform: translate3d(0, 0, -30px) rotate(-19deg); }
+  to { transform: translate3d(12%, -12%, 26px) rotate(-9deg); }
+}
+@media (max-width: 767px) {
+  .auth-motion-sphere { bottom: -8%; left: -13%; }
+  .auth-motion-crystal { top: 2%; right: -3%; width: 80px; }
+}

@@ -1289,7 +1289,7 @@ function OperationsRegister() {
                     <td className="p-3 text-right text-emerald-600 font-semibold">${day.rev.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                     <td className="p-3 text-center">
                       <Button
-                        size="xs"
+                        size="sm"
                         variant="outline"
                         onClick={() => {
                           setFilter({ rangeType: "Custom Range", startDate: day.date, endDate: day.date });
@@ -1418,7 +1418,7 @@ function OperationsRegister() {
                     <td className="p-3 text-right text-emerald-600 font-semibold">${day.rev.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                     <td className="p-3 text-center font-sans">
                       <Button
-                        size="xs"
+                        size="sm"
                         variant="outline"
                         onClick={() => {
                           setFilter({ rangeType: "Custom Range", startDate: day.date, endDate: day.date });

@@ -1,16 +1,20 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth-context";
 import {
-  Bird, LayoutDashboard, Warehouse, Boxes, Egg, Wheat,
+  Bird, ArrowUpRight, ClipboardPlus, Search, PanelLeftClose, PanelLeftOpen, LayoutDashboard, Warehouse, Boxes, Egg, Wheat,
   Stethoscope, Wallet, Settings, LogOut, Menu, Thermometer, Bell, Table
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { smartEntryEnabled } from "@/lib/smart-entry";
 
 const nav = [
   { to: "/dashboard",  label: "Dashboard",      icon: LayoutDashboard },
+  ...(smartEntryEnabled ? [{ to: "/smart-entry", label: "Smart Entry", icon: ClipboardPlus } as const] : []),
   { to: "/register",   label: "Operations Register", icon: Table },
   { to: "/climate",    label: "Climate",         icon: Thermometer },
   { to: "/farms",      label: "Farms",           icon: Warehouse },
@@ -28,6 +32,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, roles, signOut } = useAuth();
   const nav2 = useNavigate();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [search, setSearch] = useState(false);
+  const [term, setTerm] = useState("");
+  const results = nav.filter(item => item.label.toLowerCase().includes(term.trim().toLowerCase()));
+  function closeSearch(value: boolean) {
+    setSearch(value);
+    if (!value) setTerm("");
+  }
+  useEffect(() => {
+    const searchShortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      setSearch(true);
+    };
+    window.addEventListener("keydown", searchShortcut);
+    return () => window.removeEventListener("keydown", searchShortcut);
+  }, []);
 
   const handleSignOut = async () => {
     await signOut();
@@ -36,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex md:flex-col">
+      <aside id="desktop-sidebar" className={cn("sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex md:flex-col", collapsed && "md:hidden")}>
         <SidebarInner path={path} onNav={() => {}} email={user?.email} roles={roles} onSignOut={handleSignOut} />
       </aside>
 
@@ -53,11 +74,29 @@ export function AppShell({ children }: { children: ReactNode }) {
             </SheetContent>
           </Sheet>
           <span className="font-semibold md:hidden">POULTRA</span>
+          <Button variant="ghost" size="icon" className="hidden md:inline-flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-controls="desktop-sidebar" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>
+            {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+          </Button>
           <div className="flex-1" />
+          <Button variant="ghost" size="icon" aria-label="Search pages" onClick={() => setSearch(true)}><Search className="size-4" /></Button>
+          {smartEntryEnabled && <Button asChild size="sm"><Link to="/smart-entry" aria-label="Smart Entry"><ClipboardPlus className="size-4" /><span className="hidden sm:inline">Smart Entry</span></Link></Button>}
+          <Button asChild variant="ghost" size="icon"><Link to="/alerts" aria-label="Open alerts"><Bell className="size-4" /></Link></Button>
           <div className="hidden text-sm text-muted-foreground sm:block">{user?.email}</div>
         </header>
-        <main className="flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>
+      <Dialog open={search} onOpenChange={closeSearch}>
+        <DialogContent className="max-h-[80dvh] overflow-auto">
+          <DialogTitle>Find a page</DialogTitle>
+          <DialogDescription>Search the POULTRA workspace.</DialogDescription>
+          <Input value={term} onChange={event => setTerm(event.target.value)} placeholder="Search pages" aria-label="Search pages" />
+          {results.length ? <nav className="grid gap-1" aria-label="Page search results">
+            {results.map(item => <Link key={item.to} to={item.to} onClick={() => closeSearch(false)} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm hover:bg-muted">
+              <item.icon className="size-4 text-primary" />{item.label}<ArrowUpRight className="ml-auto size-4 text-muted-foreground" />
+            </Link>)}
+          </nav> : <p className="text-sm text-muted-foreground">No matching pages.</p>}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -71,7 +110,7 @@ function SidebarInner({ path, onNav, email, roles, onSignOut }: { path: string; 
           <span className="font-display text-lg font-semibold">POULTRA</span>
         </div>
       </div>
-      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2">
+      <nav aria-label="Main navigation" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2">
         {nav.map((item) => {
           const active = path === item.to || path.startsWith(item.to + "/");
           return (

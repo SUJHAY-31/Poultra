@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { intakePrefix, readFeedIntake } from "@/lib/feed-intake";
+import { smartEntryEnabled } from "@/lib/smart-entry";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
 import { formatLocalDate, useDateFilter } from "@/lib/date-filter-context";
@@ -57,8 +58,12 @@ async function fetchAlerts(userId: string, selected: string, start: string, end:
   ];
   const production: Daily[] = eggs.map(row => ({ farm: row.farm_id, date: row.production_date, value: row.egg_count }));
   const dbEggDays = new Set(production.map(row => row.farm + ":" + row.date));
-  const intake: Daily[] = [];
-  const intakeSources = new Map<string, string>();
+  const canonical = smartEntryEnabled ? await supabase.rpc("smart_feed_totals", { p_start: first, p_end: last }) : null;
+  if (canonical?.error) warnings.push("Smart Entry feed totals");
+  const intake: Daily[] = (canonical?.data ?? []).filter(row => ids.includes(row.farm_id))
+    .map(row => ({ farm: row.farm_id, date: row.operational_date, value: Number(row.kilograms) }));
+  const canonicalKeys = new Set(intake.map(row => row.farm + ":" + row.date));
+  const intakeSources = new Map(intake.map(row => [row.farm + ":" + row.date, "Smart Entry"]));
   const dates = new Set<string>([today]);
   const prefix = "poultra_register_" + userId + "_";
   for (let i = 0; i < localStorage.length; i++) {
@@ -80,10 +85,10 @@ async function fetchAlerts(userId: string, selected: string, start: string, end:
       const entries = matches.length === 1 ? rows.filter(row => row && row.shedName?.trim().toLowerCase() === name) : [];
       const direct = readFeedIntake(userId, farm.id, date);
       const key = farm.id + ":" + date;
-      if (direct !== null) {
+      if (!canonicalKeys.has(key) && direct !== null) {
         intake.push({ farm: farm.id, date, value: direct });
         intakeSources.set(key, "Feed · Daily intake");
-      } else for (const row of entries) {
+      } else if (!canonicalKeys.has(key)) for (const row of entries) {
         if (typeof row.feedConsumed === "number") {
           intake.push({ farm: farm.id, date, value: row.feedConsumed });
           intakeSources.set(key, "Operations Register");
@@ -202,7 +207,7 @@ function AlertsPage() {
           <p className="border-t p-4 text-sm text-muted-foreground">The outlook is a conditional estimate. Check that your daily logs are complete before acting.</p>
         </section>
       </div>
-      <p className="text-sm text-muted-foreground">Manage daily intake in <Link className="underline" to="/feed" hash="daily-intake">Feed → Daily feed intake</Link>.</p>
+      <p className="text-sm text-muted-foreground">Manage daily intake in {smartEntryEnabled ? <Link className="underline" to="/smart-entry">Smart Entry</Link> : <Link className="underline" to="/feed" hash="daily-intake">Feed → Daily feed intake</Link>}.</p>
     </>}
   </div>;
 }

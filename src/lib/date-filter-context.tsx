@@ -150,8 +150,8 @@ export function calculateCompareRange(type: DateRangeType, startStr: string, end
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 
   // Defaults: Yesterday, Last Week, Last Month or same duration offset
-  let compStart = new Date(start);
-  let compEnd = new Date(end);
+  const compStart = new Date(start);
+  const compEnd = new Date(end);
 
   if (type === "Today") {
     // compare with Yesterday

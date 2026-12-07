@@ -70,6 +70,34 @@ export type Database = {
           },
         ]
       }
+      climate_logs: {
+        Row: {
+          id: string
+          farm_id: string
+          temperature: number
+          humidity: number
+          wind_speed: number
+          rainfall: number
+          weather_condition: string
+          latitude: number
+          longitude: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          farm_id: string
+          temperature: number
+          humidity: number
+          wind_speed: number
+          rainfall: number
+          weather_condition: string
+          latitude: number
+          longitude: number
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["climate_logs"]["Insert"]>
+        Relationships: []
+      }
       egg_production: {
         Row: {
           broken_count: number
@@ -424,6 +452,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      commit_smart_entry: {
+        Args: { p_key: string; p_farm: string; p_batch: string; p_date: string; p_values: Json }
+        Returns: string
+      }
+      smart_feed_totals: {
+        Args: { p_start: string; p_end: string }
+        Returns: { farm_id: string; operational_date: string; kilograms: number }[]
+      }
+      smart_entry_activity: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; farm_id: string; batch_id: string; operational_date: string; measurements: Json; created_at: string }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
