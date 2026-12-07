@@ -10,3 +10,4 @@ playwright-report
 
 .voice-venv
 **/__pycache__
+.vercel
