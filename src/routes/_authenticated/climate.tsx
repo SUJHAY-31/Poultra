@@ -27,10 +27,10 @@ interface LocationData {
 }
 
 const parseCoordinates = (locationStr: string | null) => {
-  if (!locationStr) return { lat: 11.2189, lng: 78.1673 }; // Default (Namakkal, India)
+  if (!locationStr) return null;
   try {
     const parsed: LocationData = JSON.parse(locationStr);
-    if (parsed.latitude && parsed.longitude) {
+    if (Number.isFinite(parsed.latitude) && Math.abs(parsed.latitude) <= 90 && Number.isFinite(parsed.longitude) && Math.abs(parsed.longitude) <= 180) {
       return { lat: parsed.latitude, lng: parsed.longitude };
     }
   } catch (e) {
@@ -38,10 +38,10 @@ const parseCoordinates = (locationStr: string | null) => {
     if (parts.length === 2) {
       const lat = parseFloat(parts[0]);
       const lng = parseFloat(parts[1]);
-      if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+      if (Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180) return { lat, lng };
     }
   }
-  return { lat: 11.2189, lng: 78.1673 };
+  return null;
 };
 
 const getWeatherCondition = (code: number): string => {
@@ -82,35 +82,6 @@ const calculateComfortScore = (temp: number, hum: number) => {
   }
   
   return { score, status, label };
-};
-
-const generateMockHistory = (farmId: string, range: string) => {
-  const points = [];
-  const now = new Date();
-  let count = 24;
-  let intervalHours = 1;
-  
-  if (range === "7d") { count = 7; intervalHours = 24; }
-  else if (range === "30d") { count = 30; intervalHours = 24; }
-  else if (range === "monthly") { count = 30; intervalHours = 24; }
-  else if (range === "yearly") { count = 12; intervalHours = 24 * 30; }
-  
-  for (let i = count - 1; i >= 0; i--) {
-    const time = new Date(now.getTime() - i * intervalHours * 60 * 60 * 1000);
-    points.push({
-      id: `mock-${i}`,
-      farm_id: farmId,
-      temperature: parseFloat((25 + Math.sin(i / 3) * 3 + Math.random() * 1.5).toFixed(1)),
-      humidity: Math.round(62 + Math.cos(i / 4) * 8 + Math.random() * 4),
-      wind_speed: parseFloat((5 + Math.random() * 5).toFixed(1)),
-      rainfall: parseFloat((Math.random() > 0.85 ? Math.random() * 3 : 0).toFixed(1)),
-      weather_condition: "Partly Cloudy",
-      latitude: 11.2189,
-      longitude: 78.1673,
-      created_at: time.toISOString()
-    });
-  }
-  return points;
 };
 
 const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
@@ -225,7 +196,7 @@ function ClimatePage() {
   }, [farms, activeFarmId]);
 
   // Query climate_logs table for selected farm history (charts)
-  const { data: dbLogs = [], isLoading: logsLoading } = useQuery({
+  const { data: dbLogs = [], isLoading: logsLoading, isError: logsError, refetch: reloadLogs } = useQuery({
     queryKey: ["climate_logs", activeFarmId, chartTimeRange],
     queryFn: async () => {
       if (!activeFarmId) return [];
@@ -244,16 +215,8 @@ function ClimatePage() {
         .gte("created_at", boundaryDate.toISOString())
         .order("created_at", { ascending: true });
 
-      if (error) {
-        console.warn("Table climate_logs not found, returning mock history:", error.message);
-        return generateMockHistory(activeFarmId, chartTimeRange);
-      }
-      
-      if (!data || data.length === 0) {
-        return generateMockHistory(activeFarmId, chartTimeRange);
-      }
-      
-      return data;
+      if (error) throw error;
+      return data ?? [];
     },
     enabled: !!activeFarmId
   });
@@ -293,6 +256,7 @@ function ClimatePage() {
 
     setSyncState("Syncing");
     let hasSyncedAny = false;
+    let syncFailed = false;
     const now = new Date();
 
     for (const farm of farms) {
@@ -315,6 +279,7 @@ function ClimatePage() {
 
       if (isExpired) {
         const coords = parseCoordinates(farm.location);
+        if (!coords) { syncFailed = true; continue; }
         try {
           const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lng}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,weather_code`;
           const res = await fetch(url);
@@ -322,19 +287,21 @@ function ClimatePage() {
             const w = await res.json();
             const weatherCondition = getWeatherCondition(w.current.weather_code);
             
-            await supabase.from("climate_logs").insert({
+            const { error } = await supabase.from("climate_logs").insert({
               farm_id: farm.id,
               temperature: w.current.temperature_2m,
               humidity: w.current.relative_humidity_2m,
               wind_speed: w.current.wind_speed_10m,
               rainfall: w.current.precipitation,
               weather_condition: weatherCondition,
-              latitude: coords.lat,
+              latitude: coords?.lat ?? null,
               longitude: coords.lng
             });
+            if (error) throw error;
             hasSyncedAny = true;
-          }
+          } else { syncFailed = true; }
         } catch (e) {
+          syncFailed = true;
           console.error(`Failed to fetch weather from Open-Meteo for ${farm.name}:`, e);
         }
       }
@@ -345,7 +312,7 @@ function ClimatePage() {
       qc.invalidateQueries({ queryKey: ["climate_logs"] });
     }
     
-    setSyncState("Live");
+    setSyncState(syncFailed ? "Cached" : "Live");
   }, [farms, qc]);
 
   // Sync effect trigger
@@ -399,11 +366,11 @@ function ClimatePage() {
         farm_id: r.farm_id,
         temperature: r.temperature,
         humidity: r.humidity,
-        latitude: coords.lat,
-        longitude: coords.lng,
+        latitude: coords?.lat ?? null,
+        longitude: coords?.lng ?? null,
         weather_condition: "Manual Override Log",
-        wind_speed: 0,
-        rainfall: 0
+        wind_speed: null,
+        rainfall: null
       });
       if (error) throw error;
     },
@@ -444,6 +411,7 @@ function ClimatePage() {
     
     return {
       ...farm,
+      hasReading: !!cached,
       temperature,
       humidity,
       wind_speed,
@@ -454,7 +422,8 @@ function ClimatePage() {
     };
   });
 
-  const activeFarmData = mergedFarms.find(f => f.id === activeFarmId);
+  const activeFarm = mergedFarms.find(f => f.id === activeFarmId);
+  const activeFarmData = activeFarm?.hasReading ? activeFarm : undefined;
 
   // Loading States
   if (farmsLoading || (cacheLoading && mergedFarms.length === 0)) {
@@ -581,14 +550,14 @@ function ClimatePage() {
               >
                 <span className={cn(
                   "mb-1 block h-1.5 w-1.5 rounded-full",
-                  f.comfort.status === "excellent" ? "bg-success" : f.comfort.status === "moderate" ? "bg-warning" : "bg-destructive"
+                  !f.hasReading ? "bg-muted-foreground" : f.comfort.status === "excellent" ? "bg-success" : f.comfort.status === "moderate" ? "bg-warning" : "bg-destructive"
                 )} />
                 <span className="truncate max-w-[85px]">{f.name}</span>
               </button>
             ))}
           </div>
 
-          <Gauge 
+          {activeFarmData ? <><Gauge
             temp={activeFarmData?.temperature ?? 25.5} 
             status={activeFarmData?.comfort.status ?? "excellent"} 
           />
@@ -599,15 +568,15 @@ function ClimatePage() {
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-lg bg-muted/50 p-3 text-center">
               <Droplets className="mx-auto mb-1 h-4 w-4 text-muted-foreground" />
-              <div className="font-mono text-base font-bold">{activeFarmData?.humidity}%</div>
+              <div className="font-mono text-base font-bold">{activeFarmData ? `${activeFarmData.humidity}%` : "—"}</div>
               <div className="text-xs text-muted-foreground">Humidity</div>
             </div>
             <div className="rounded-lg bg-muted/50 p-3 text-center">
               <Wind className="mx-auto mb-1 h-4 w-4 text-muted-foreground" />
-              <div className="font-mono text-base font-bold">{activeFarmData?.wind_speed} km/h</div>
+              <div className="font-mono text-base font-bold">{activeFarmData?.wind_speed == null ? "—" : `${activeFarmData.wind_speed} km/h`}</div>
               <div className="text-xs text-muted-foreground">Wind Speed</div>
             </div>
-          </div>
+          </div></> : <p role="status" className="py-8 text-center text-sm text-muted-foreground">No readings for this farm.</p>}
         </motion.div>
 
         {/* Central Sync card */}
@@ -698,7 +667,7 @@ function ClimatePage() {
               </div>
               <div>
                 <div className="text-xs text-muted-foreground">Current Temp</div>
-                <div className="font-mono text-xl font-bold">{activeFarmData?.temperature.toFixed(1)}°C</div>
+                <div className="font-mono text-xl font-bold">{activeFarmData ? `${activeFarmData.temperature.toFixed(1)}°C` : "—"}</div>
               </div>
             </div>
             <div className="flex items-center gap-4">
@@ -707,7 +676,7 @@ function ClimatePage() {
               </div>
               <div>
                 <div className="text-xs text-muted-foreground">Relative Humidity</div>
-                <div className="font-mono text-xl font-bold">{activeFarmData?.humidity}%</div>
+                <div className="font-mono text-xl font-bold">{activeFarmData ? `${activeFarmData.humidity}%` : "—"}</div>
               </div>
             </div>
             <div className="flex items-center gap-4">
@@ -716,7 +685,7 @@ function ClimatePage() {
               </div>
               <div>
                 <div className="text-xs text-muted-foreground">Wind speed</div>
-                <div className="font-mono text-xl font-bold">{activeFarmData?.wind_speed} km/h</div>
+                <div className="font-mono text-xl font-bold">{activeFarmData?.wind_speed == null ? "—" : `${activeFarmData.wind_speed} km/h`}</div>
               </div>
             </div>
           </div>
@@ -739,28 +708,28 @@ function ClimatePage() {
                 <div className="w-full flex items-start justify-between gap-1">
                   <div className="truncate flex-1">
                     <div className="flex items-center gap-2">
-                      <span className={cn("h-2 w-2 rounded-full shrink-0", f.comfort.status === "excellent" ? "bg-success" : f.comfort.status === "moderate" ? "bg-warning" : "bg-destructive")} />
+                      <span className={cn("h-2 w-2 rounded-full shrink-0", !f.hasReading ? "bg-muted-foreground" : f.comfort.status === "excellent" ? "bg-success" : f.comfort.status === "moderate" ? "bg-warning" : "bg-destructive")} />
                       <span className="font-semibold truncate">{f.name}</span>
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground flex items-center gap-1 truncate">
                       <WeatherIcon condition={f.weather_condition} className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{f.weather_condition}</span>
+                      <span className="truncate">{f.hasReading ? f.weather_condition : "No readings"}</span>
                     </div>
                   </div>
-                  <Badge variant={statusBadge(f.comfort.status)} className="text-xs shrink-0">{f.comfort.label}</Badge>
+                  {f.hasReading && <Badge variant={statusBadge(f.comfort.status)} className="text-xs shrink-0">{f.comfort.label}</Badge>}
                 </div>
                 <div className="w-full mt-3 flex justify-between">
                   <div>
                     <div className="flex items-center gap-1 text-[10px] text-muted-foreground"><Thermometer className="h-3 w-3" /> Temp</div>
-                    <div className="font-mono text-base font-bold">{f.temperature.toFixed(1)}°C</div>
+                    <div className="font-mono text-base font-bold">{f.hasReading ? `${f.temperature.toFixed(1)}°C` : "—"}</div>
                   </div>
                   <div>
                     <div className="flex items-center gap-1 text-[10px] text-muted-foreground"><Droplets className="h-3 w-3" /> Hum</div>
-                    <div className="font-mono text-base font-bold">{f.humidity}%</div>
+                    <div className="font-mono text-base font-bold">{f.hasReading ? `${f.humidity}%` : "—"}</div>
                   </div>
                   <div>
                     <div className="flex items-center gap-1 text-[10px] text-muted-foreground"><Wind className="h-3 w-3" /> Wind</div>
-                    <div className="font-mono text-base font-bold">{f.wind_speed}</div>
+                    <div className="font-mono text-base font-bold">{f.hasReading ? f.wind_speed ?? "—" : "—"}</div>
                   </div>
                 </div>
                 <div className="w-full mt-2 text-[10px] text-muted-foreground text-right">
@@ -776,7 +745,7 @@ function ClimatePage() {
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="rounded-2xl border border-border bg-card p-5 shadow-card">
         <div className="mb-4 flex items-center justify-between flex-wrap gap-2">
           <div>
-            <h2 className="font-display text-lg font-semibold">Climate History & Trends — {activeFarmData?.name}</h2>
+            <h2 className="font-display text-lg font-semibold">Climate History & Trends — {activeFarm?.name}</h2>
             <p className="text-xs text-muted-foreground">Historical records from climate logs table</p>
           </div>
           <div className="flex items-center gap-2">
@@ -799,7 +768,11 @@ function ClimatePage() {
           </div>
         </div>
         <div className="h-72">
-          <ResponsiveContainer width="100%" height="100%">
+          {logsError ? <div role="alert" className="flex h-full items-center justify-center gap-3 text-sm">
+            <span>Climate history could not be loaded.</span><Button type="button" variant="outline" onClick={() => void reloadLogs()}>Retry</Button>
+          </div> : logsLoading || chartData.length === 0 ? <div role="status" className="grid h-full place-items-center text-sm text-muted-foreground">
+            {logsLoading ? "Loading climate history…" : "No recorded climate readings in this period."}
+          </div> : <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.90 0.02 140)" />
               <XAxis dataKey="hr" stroke="oklch(0.50 0.02 150)" fontSize={11} />
@@ -810,7 +783,7 @@ function ClimatePage() {
               <Line yAxisId="temp" type="monotone" dataKey="temp" name="Temp °C" stroke="oklch(0.62 0.18 145)" strokeWidth={2.5} dot={false} />
               <Line yAxisId="hum" type="monotone" dataKey="hum" name="Humidity %" stroke="oklch(0.50 0.12 220)" strokeWidth={2} strokeDasharray="4 4" dot={false} />
             </LineChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}
         </div>
       </motion.div>
 

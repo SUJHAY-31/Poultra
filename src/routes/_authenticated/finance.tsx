@@ -80,8 +80,22 @@ function FinancePage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const delExp = useMutation({ mutationFn: async (id: string) => { await supabase.from("expenses").delete().eq("id", id); }, onSuccess: () => qc.invalidateQueries({ queryKey: ["expenses"] }) });
-  const delInc = useMutation({ mutationFn: async (id: string) => { await supabase.from("income").delete().eq("id", id); }, onSuccess: () => qc.invalidateQueries({ queryKey: ["incomes"] }) });
+  const delExp = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("expenses").delete().eq("id", id).select("id").single();
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["expenses"] }),
+    onError: () => toast.error("Could not delete the expense. Refresh and try again."),
+  });
+  const delInc = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("income").delete().eq("id", id).select("id").single();
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["incomes"] }),
+    onError: () => toast.error("Could not delete the income record. Refresh and try again."),
+  });
 
   return (
     <div className="space-y-6">

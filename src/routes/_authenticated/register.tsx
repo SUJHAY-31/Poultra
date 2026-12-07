@@ -754,11 +754,11 @@ function OperationsRegister() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           
           <div className="flex items-center gap-2">
-            <div className="rounded bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">Redesigned Register</div>
+            <h1 className="text-sm font-semibold text-primary">Operations Register</h1>
             <div className="text-xs text-neutral-400">|</div>
             <span className="text-xs font-semibold text-neutral-600 flex items-center gap-1">
               <Info className="h-3.5 w-3.5 text-neutral-400" />
-              {isSingleDay ? "Editing Day View" : "Multiple days selected (Read-Only Mode)"}
+              {isSingleDay ? "Saved on this device" : "Multiple days selected (Read-Only Mode)"}
             </span>
           </div>
 

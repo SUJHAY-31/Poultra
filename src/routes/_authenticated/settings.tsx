@@ -35,7 +35,8 @@ function SettingsPage() {
 
   const changePw = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
     const password = String(fd.get("password"));
     if (password.length < 8) return toast.error("Use at least 8 characters");
     setBusy(true);
@@ -43,7 +44,7 @@ function SettingsPage() {
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Password updated");
-    (e.currentTarget as HTMLFormElement).reset();
+    form.reset();
   };
 
   const toggleDark = () => {

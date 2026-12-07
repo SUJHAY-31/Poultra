@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Smart Poultry Monitoring System" },
+      { title: "Poultra — Smart Poultry Monitoring" },
       { name: "description", content: "AI-powered poultry farm dashboard: flocks, feed, eggs, health, and finance in one place." },
-      { property: "og:title", content: "Smart Poultry Monitoring System" },
+      { property: "og:title", content: "Poultra — Smart Poultry Monitoring" },
       { property: "og:description", content: "AI-powered poultry farm dashboard: flocks, feed, eggs, health, and finance in one place." },
     ],
   }),
@@ -23,7 +23,7 @@ function Landing() {
           <div className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-primary text-primary-foreground shadow-elegant">
             <Bird className="h-5 w-5" />
           </div>
-          <span className="font-display text-lg font-semibold">PoultryOps</span>
+          <span className="font-display text-lg font-semibold">Poultra</span>
         </div>
         <div className="flex gap-2">
           <Link to="/auth"><Button variant="ghost">Sign in</Button></Link>

@@ -3,7 +3,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist/**", ".tanstack/**", "src/routeTree.gen.ts"] },
+  { ignores: ["dist/**", ".tanstack/**", ".vercel/**", "src/routeTree.gen.ts"] },
   {
     files: ["**/*.{js,mjs,cjs,ts,mts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

@@ -16,3 +16,13 @@ A physical-device Chrome check opened one unmuted audio track and produced a loc
 Set VOICE_WHISPER_PYTHON to a server-side Python executable with faster-whisper 1.2.1 installed and the multilingual small model cached. To populate the model cache, run that Python executable with -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')". Restart the app after setting the environment variable. The worker decodes audio in memory and the application sends it only to the selected provider.
 
 TypeScript, unit tests, production build, and lint passed (47 existing warnings). The local model download completed after a retry. The built API returned a local transcript for synthetic speech using mocked Supabase authentication. It resolved to 70 kg feed and 80 L water. Local Whisper is enabled on the Desktop dev server. Live Tamil and Thanglish speech recognition remains unverified.
+
+## Vercel customer readiness check
+
+The live audit used a dedicated Supabase account and fictional farms. Password sign-in and all twelve authenticated pages rendered. The public routes, password reset form, PWA manifest, and anonymous voice API rejection responded as expected. API checks exercised farms, flocks, feed, production, vaccination, indoor readings, income, expenses, Smart Entry retry idempotency, and recorded feed totals.
+
+The live database lacked climate_logs and blocked creation of a user's first profile. Applied the farm-owner-scoped climate table and self-only profile insert policy. Verified climate reads and inserts and anonymous data protection. Verified first profile save in the live UI. The climate chart now displays recorded history and distinct empty or error states. Settings keeps its form reference across the password API request. Finance reports failed deletions. Operations Register identifies its device-local storage.
+
+The live API suite is opt-in. Supply the public Supabase settings and QA_SITE_URL, QA_EMAIL, QA_PASSWORD, and QA_VOICE_CLIP. Use a dedicated example.com login and a synthetic WAV. Run node tests/release-live.mjs. Each run creates new fictional records under the supplied account.
+
+Hosted voice still returns transcription_unavailable. The configured Gemini key was previously denied and the Windows Whisper runtime is local. Customer release checks still include password reset email delivery to a real tester inbox, Google OAuth completion, physical-phone installation and GPS, hosted multilingual voice, and comprehensive accessibility and workflow coverage.

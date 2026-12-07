@@ -76,11 +76,11 @@ export type Database = {
           farm_id: string
           temperature: number
           humidity: number
-          wind_speed: number
-          rainfall: number
+          wind_speed: number | null
+          rainfall: number | null
           weather_condition: string
-          latitude: number
-          longitude: number
+          latitude: number | null
+          longitude: number | null
           created_at: string
         }
         Insert: {
@@ -88,11 +88,11 @@ export type Database = {
           farm_id: string
           temperature: number
           humidity: number
-          wind_speed: number
-          rainfall: number
+          wind_speed: number | null
+          rainfall: number | null
           weather_condition: string
-          latitude: number
-          longitude: number
+          latitude: number | null
+          longitude: number | null
           created_at?: string
         }
         Update: Partial<Database["public"]["Tables"]["climate_logs"]["Insert"]>
